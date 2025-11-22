@@ -23,10 +23,11 @@ func generateRandomElements(size int) []int {
 	}
 	// генерация рандомных чисел
 	src := rand.NewSource(time.Now().Unix())
+	r := rand.New(src)
 
 	for i := 0; i < size; i++ {
-		randomNumber := src.Int63()
-		sliceRandomNumber = append(sliceRandomNumber, int(randomNumber))
+		randomNumber := r.Int()
+		sliceRandomNumber = append(sliceRandomNumber, randomNumber)
 	}
 
 	return sliceRandomNumber
@@ -61,10 +62,10 @@ func maximum(data []int) int {
 func maxChunks(data []int) int {
 
 	var wg sync.WaitGroup
-	var mu sync.Mutex
 
-	var sizeSlise, sliceBegin, sliceEnd, streams, max int
-	var sliceMaxGorun, slice []int
+	var sizeSlise, sliceBegin, sliceEnd, max int
+	var slice []int
+	sliceMax := make([]int, CHUNKS)
 
 	// когда слайс пустой
 	if len(data) == 0 {
@@ -76,38 +77,34 @@ func maxChunks(data []int) int {
 	}
 	// устанавливаем количество горунти в зависимость от исходных данных
 	if len(data) < CHUNKS {
-		streams = len(data)
-	} else {
-		streams = CHUNKS
+		return maximum(data)
 	}
 
 	// размер среза
-	sizeSlise = len(data) / streams
+	sizeSlise = len(data) / CHUNKS
 
 	// создаем горунтины
-	for i := 0; i < streams; i++ {
+	for i := 0; i < CHUNKS; i++ {
 		wg.Add(1)
 
 		//  начальный индекс среза
 		sliceBegin = i * sizeSlise
 
 		// конечный индекс среза
-		if i == streams-1 {
-			slice = data[sliceBegin:] // конечный индекс среза, когда размер слайса не кратен streams
+		if i == CHUNKS-1 {
+			slice = data[sliceBegin:] // конечный индекс среза, когда размер слайса не кратен CHUNKS
 		} else {
 			sliceEnd = sliceBegin + sizeSlise
 			slice = data[sliceBegin:sliceEnd]
 		}
 
-		go func(slice []int) {
+		go func(slice []int, i int) {
 			// уменьшаем счётчик, когда горутина завершает работу
 			defer wg.Done()
 
 			// слайс с одним элементом
 			if len(slice) == 1 {
-				mu.Lock()
-				sliceMaxGorun = append(sliceMaxGorun, slice[0])
-				mu.Unlock()
+				sliceMax[i] = slice[0]
 				return
 			}
 
@@ -119,21 +116,20 @@ func maxChunks(data []int) int {
 					max = d
 				}
 			}
-			mu.Lock()
-			sliceMaxGorun = append(sliceMaxGorun, max)
-			mu.Unlock()
 
-		}(slice)
+			sliceMax[i] = max
+
+		}(slice, i)
 	}
 	// ждём завершения всех горутин
 	wg.Wait()
 
 	// проверяем что все горунтины вернули свои значения
-	if len(sliceMaxGorun) != streams {
+	if len(sliceMax) != CHUNKS {
 		return 0
 	}
 
-	return maximum(sliceMaxGorun)
+	return maximum(sliceMax)
 }
 
 func main() {
@@ -147,8 +143,7 @@ func main() {
 
 	start := time.Now()
 	max := maximum(mas)
-	end := time.Now()
-	elapsed := end.Sub(start).Microseconds()
+	elapsed := time.Since(start).Microseconds()
 
 	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
 
@@ -165,8 +160,7 @@ func main() {
 
 	start = time.Now()
 	max = maxChunks(mas)
-	end = time.Now()
-	elapsed = end.Sub(start).Microseconds()
+	elapsed = time.Since(start).Microseconds()
 
 	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
 }
