@@ -15,19 +15,19 @@ const (
 // generateRandomElements generates random elements.
 func generateRandomElements(size int) []int {
 
-	var sliceRandomNumber []int
-
 	// проверка входных данных
 	if size <= 0 {
-		return sliceRandomNumber
+		return []int{}
 	}
+	sliceRandomNumber := make([]int, size)
+
 	// генерация рандомных чисел
 	src := rand.NewSource(time.Now().Unix())
 	r := rand.New(src)
 
 	for i := 0; i < size; i++ {
 		randomNumber := r.Int()
-		sliceRandomNumber = append(sliceRandomNumber, randomNumber)
+		sliceRandomNumber[i] = randomNumber
 	}
 
 	return sliceRandomNumber
@@ -63,7 +63,7 @@ func maxChunks(data []int) int {
 
 	var wg sync.WaitGroup
 
-	var sizeSlise, sliceBegin, sliceEnd, max int
+	var sizeSlise, sliceBegin, sliceEnd int
 	var slice []int
 	sliceMax := make([]int, CHUNKS)
 
@@ -102,32 +102,13 @@ func maxChunks(data []int) int {
 			// уменьшаем счётчик, когда горутина завершает работу
 			defer wg.Done()
 
-			// слайс с одним элементом
-			if len(slice) == 1 {
-				sliceMax[i] = slice[0]
-				return
-			}
-
-			max = slice[0]
-
-			// перебираем слайс
-			for _, d := range slice {
-				if max < d {
-					max = d
-				}
-			}
-
-			sliceMax[i] = max
+			sliceMax[i] = maximum(slice)
 
 		}(slice, i)
 	}
+
 	// ждём завершения всех горутин
 	wg.Wait()
-
-	// проверяем что все горунтины вернули свои значения
-	if len(sliceMax) != CHUNKS {
-		return 0
-	}
 
 	return maximum(sliceMax)
 }
@@ -148,15 +129,7 @@ func main() {
 	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
 
 	// многопоточная работа
-	var stream int
-
-	if SIZE < CHUNKS {
-		stream = SIZE
-	} else {
-		stream = CHUNKS
-	}
-
-	fmt.Printf("\nИщем максимальное значение в %d потоков\n", stream)
+	fmt.Printf("\nИщем максимальное значение в %d потоков\n", CHUNKS)
 
 	start = time.Now()
 	max = maxChunks(mas)
